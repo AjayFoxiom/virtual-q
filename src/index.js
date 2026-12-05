@@ -105,6 +105,20 @@ if (process.argv.includes('--once')) {
     });
   });
 
+  // Healthy = a successful check happened within the last 3 minutes. Returns 503 otherwise.
+  app.get('/health', (req, res) => {
+    const lastOkAgoSec = state.lastCheckAt ? Math.round((Date.now() - state.lastCheckAt) / 1000) : null;
+    const healthy = lastOkAgoSec !== null && lastOkAgoSec <= 180;
+    res.status(healthy ? 200 : 503).json({
+      status: healthy ? 'ok' : 'unhealthy',
+      uptimeSec: Math.round(process.uptime()),
+      lastSuccessfulCheckAt: state.lastCheckAt,
+      lastSuccessfulCheckAgoSec: lastOkAgoSec,
+      consecutiveErrors: state.consecutiveErrors,
+      lastError: state.lastError,
+    });
+  });
+
   app.post('/check', async (req, res) => res.json(await runCheck()));
 
   app.get('/test-email', async (req, res) => {
