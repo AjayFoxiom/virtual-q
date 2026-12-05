@@ -134,5 +134,23 @@ if (process.argv.includes('--once')) {
     console.log(`Watcher running on http://localhost:${PORT}  |  dates: ${TARGET_DATES.join(', ')}  |  cron: ${CRON_SCHEDULE}`);
     cron.schedule(CRON_SCHEDULE, runCheck);
     runCheck(); // check immediately on startup
+
+    // Keep-alive: Render free tier sleeps after ~15 min without inbound traffic.
+    // Pinging our own public URL goes through Render's proxy, so it counts as traffic.
+    // RENDER_EXTERNAL_URL is set automatically by Render; KEEP_ALIVE_URL overrides it.
+    const keepAliveUrl =
+      process.env.KEEP_ALIVE_URL ||
+      (process.env.RENDER_EXTERNAL_URL ? `${process.env.RENDER_EXTERNAL_URL}/health` : null);
+    if (keepAliveUrl) {
+      cron.schedule(process.env.KEEP_ALIVE_SCHEDULE || '* * * * *', async () => {
+        try {
+          const r = await fetch(keepAliveUrl, { signal: AbortSignal.timeout(30000) });
+          console.log(`[keep-alive] ${keepAliveUrl} -> ${r.status}`);
+        } catch (err) {
+          console.error(`[keep-alive] ${keepAliveUrl} failed: ${err.message}`);
+        }
+      });
+      console.log(`[keep-alive] Pinging ${keepAliveUrl} every minute`);
+    }
   });
 }
